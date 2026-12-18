@@ -1,4 +1,4 @@
-import express, { Request, Response, NextFunction } from 'express';
+import express, { Express, Request, Response, NextFunction, RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import dotenv from 'dotenv';
@@ -14,16 +14,63 @@ import { reportRouter } from './routes/report.route';
 import { routeConfigRouter } from './routes/route-config.route';
 import { mediaRouter } from './routes/media.route';
 import { contentRouter } from './routes/content.route';
+import { medicalRecordRouter } from './routes/medical-record.route';
 import { authenticateRequest } from './middleware/auth.middleware';
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const repoRoot = path.resolve(__dirname, '../..');
 
 const acpProtocol = new ACPProtocol(process.env.ACP_VERSION || '1.0');
 
 let sessionManager: SessionManager;
+
+type StaticAsset = {
+  route: string;
+  file: string;
+  aliases?: string[];
+};
+
+const frontendAssets: StaticAsset[] = [
+  { route: '/chat.html', file: 'chat.html', aliases: ['/chat'] },
+  { route: '/styles/common.css', file: 'styles/common.css' },
+  { route: '/scripts/auth-client.js', file: 'scripts/auth-client.js' },
+  { route: '/data/recipes.js', file: 'data/recipes.js' },
+  { route: '/pages/login/index.html', file: 'pages/login/index.html', aliases: ['/login', '/pages/login'] },
+  { route: '/pages/health-profile/index.html', file: 'pages/health-profile/index.html', aliases: ['/health-profile', '/pages/health-profile'] },
+  { route: '/pages/medical-records/index.html', file: 'pages/medical-records/index.html', aliases: ['/medical-records', '/pages/medical-records'] },
+  { route: '/pages/medical-records/create.html', file: 'pages/medical-records/create.html', aliases: ['/medical-records/create', '/pages/medical-records/create'] },
+  { route: '/pages/medical-records/detail.html', file: 'pages/medical-records/detail.html', aliases: ['/medical-records/detail', '/pages/medical-records/detail'] },
+  { route: '/pages/profile/index.html', file: 'pages/profile/index.html', aliases: ['/profile', '/pages/profile'] },
+  { route: '/pages/recipe/list.html', file: 'pages/recipe/list.html', aliases: ['/recipe', '/pages/recipe', '/recipe/list'] },
+  { route: '/pages/exercise/list.html', file: 'pages/exercise/list.html', aliases: ['/exercise', '/pages/exercise', '/exercise/list'] },
+  { route: '/pages/report-analysis/index.html', file: 'pages/report-analysis/index.html', aliases: ['/report-analysis', '/pages/report-analysis'] },
+];
+
+function sendStaticFile(rootDir: string, relativePath: string): RequestHandler {
+  const absolutePath = path.join(rootDir, relativePath);
+
+  return (_req: Request, res: Response, next: NextFunction) => {
+    res.sendFile(absolutePath, err => {
+      if (err) {
+        next(err);
+      }
+    });
+  };
+}
+
+export function configureStaticAssets(app: Express, rootDir: string = repoRoot): void {
+  frontendAssets.forEach(asset => {
+    const handler = sendStaticFile(rootDir, asset.file);
+    const routes = [asset.route, ...(asset.aliases || [])];
+
+    routes.forEach(route => {
+      app.get(route, handler);
+    });
+  });
+}
 
 async function initServer() {
   let redis: Redis | null = null;
@@ -72,8 +119,7 @@ async function initServer() {
     res.redirect('/chat.html');
   });
   
-  app.use(express.static(path.join(__dirname, '../../pages')));
-  app.use(express.static(path.join(__dirname, '../..')));
+  configureStaticAssets(app);
   app.use(authenticateRequest);
 
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -90,6 +136,7 @@ async function initServer() {
   app.use('/acp/routes', routeConfigRouter);
   app.use('/acp/media', mediaRouter);
   app.use('/acp/content', contentRouter);
+  app.use('/acp/medical-records', medicalRecordRouter);
 
   app.get('/health', (req: Request, res: Response) => {
     res.json({ status: 'ok', timestamp: new Date().toISOString() });
@@ -113,6 +160,8 @@ async function initServer() {
   });
 }
 
-initServer();
+if (require.main === module) {
+  initServer();
+}
 
 export { acpProtocol, sessionManager };

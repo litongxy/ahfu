@@ -427,11 +427,14 @@
       return fetch(url, options);
     }
 
-    function isPhoneLoggedIn() {
+    function isLoggedIn() {
+      if (window.AcpAuth && typeof window.AcpAuth.isLoggedInInCurrentEnvironment === 'function') {
+        return window.AcpAuth.isLoggedInInCurrentEnvironment();
+      }
       if (!window.AcpAuth || typeof window.AcpAuth.getLoginType !== 'function') {
         return false;
       }
-      return window.AcpAuth.getLoginType() === 'phone';
+      return !!window.AcpAuth.getLoginType();
     }
 
     function isUsableParsedReportCandidate(report) {
@@ -1170,7 +1173,7 @@
     }
 
     async function hydrateLatestRecipeRecommendations() {
-      if (!isPhoneLoggedIn() || recipeRecommendationContext.active) {
+      if (!isLoggedIn() || recipeRecommendationContext.active) {
         latestReportRecipeContext = createLatestRecipeContext();
         syncRecipeHeroWithLatestReport();
         return;

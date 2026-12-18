@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>病历详情 - 同仁堂</title>
+  <link rel="stylesheet" href="/styles/common.css">
+  <style>
+    .detail-status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(95, 159, 69, 0.18);
+      background: rgba(95, 159, 69, 0.1);
+      color: var(--brand-700);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .form-panel {
+      display: grid;
+      gap: 10px;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .field-label {
+      display: grid;
+      gap: 6px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .field-label input,
+    .field-label textarea,
+    .field-label select {
+      width: 100%;
+      min-height: 42px;
+      box-sizing: border-box;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 11px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .field-label textarea {
+      min-height: 105px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .check-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--brand-600);
+    }
+
+    .info-list {
+      display: grid;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+
+    .info-list strong {
+      color: var(--text-primary);
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .danger-btn {
+      min-height: 44px;
+      border: 1px solid rgba(180, 48, 48, 0.22);
+      border-radius: 14px;
+      background: rgba(180, 48, 48, 0.08);
+      color: #9f2f2f;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .secondary-btn {
+      min-height: 44px;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .secondary-btn:disabled,
+    .danger-btn:disabled {
+      opacity: 0.55;
+    }
+
+    @media (max-width: 520px) {
+      .field-grid,
+      .action-row {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="is-transparent">
+  <div class="page-shell">
+    <div class="page-body page-stack">
+      <header class="page-hero">
+        <div class="topbar">
+          <a href="/pages/medical-records/index.html" class="back-link" id="backLink" aria-label="返回上一页">
+            <span aria-hidden="true">‹</span>
+            <span>返回</span>
+          </a>
+          <a href="/chat.html" class="hero-action">前往咨询</a>
+        </div>
+        <div class="hero-copy">
+          <div class="eyebrow">Record Detail</div>
+          <h1 class="hero-title" id="detailTitle">病历详情</h1>
+          <p class="hero-subtitle">查看和维护这条健康事件记录。</p>
+        </div>
+        <div class="detail-status-row">
+          <span class="status-pill" id="statusBadge">加载中</span>
+          <span class="status-pill" id="referenceBadge">咨询参考状态待加载</span>
+        </div>
+      </header>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Base</div>
+            <div class="section-title">基础信息</div>
+          </div>
+        </div>
+        <div class="form-panel">
+          <label class="field-label">标题
+            <input id="titleInput" type="text">
+          </label>
+          <div class="field-grid">
+            <label class="field-label">类型
+              <select id="typeSelect">
+                <option value="symptom">症状</option>
+                <option value="visit">就诊</option>
+                <option value="medication">用药</option>
+                <option value="report">检查报告</option>
+                <option value="ai_summary">AI 总结</option>
+              </select>
+            </label>
+            <label class="field-label">发生时间
+              <input id="occurredAtInput" type="datetime-local">
+            </label>
+          </div>
+          <label class="field-label">主要问题
+            <input id="mainIssueInput" type="text">
+          </label>
+          <label class="field-label">详细描述
+            <textarea id="descriptionInput"></textarea>
+          </label>
+          <label class="check-row">
+            <input id="allowReferenceInput" type="checkbox">
+            <span>允许阿福后续咨询参考这条病历</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Medical</div>
+            <div class="section-title">医学信息</div>
+          </div>
+        </div>
+        <div class="form-panel">
+          <label class="field-label">相关症状
+            <input id="symptomsInput" type="text" placeholder="用逗号分隔">
+          </label>
+          <div class="field-grid">
+            <label class="field-label">严重程度
+              <input id="severityInput" type="text">
+            </label>
+            <label class="field-label">持续时间
+              <input id="durationInput" type="text">
+            </label>
+          </div>
+          <label class="field-label">诊断或医生说法
+            <input id="diagnosisInput" type="text">
+          </label>
+          <div class="field-grid">
+            <label class="field-label">就诊机构
+              <input id="visitOrganizationInput" type="text">
+            </label>
+            <label class="field-label">科室
+              <input id="departmentInput" type="text">
+            </label>
+          </div>
+          <label class="field-label">医生建议
+            <textarea id="doctorAdviceInput"></textarea>
+          </label>
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">AI & Reports</div>
+            <div class="section-title">AI 摘要与关联报告</div>
+          </div>
+        </div>
+        <div class="form-panel">
+          <label class="field-label">AI 摘要
+            <textarea id="aiSummaryInput"></textarea>
+          </label>
+          <label class="field-label">AI 标签
+            <input id="aiTagsInput" type="text" placeholder="用逗号分隔">
+          </label>
+          <label class="field-label">后续咨询参考要点
+            <textarea id="referenceNotesInput"></textarea>
+          </label>
+          <label class="field-label">关联报告 ID
+            <input id="linkedReportIdsInput" type="text" placeholder="用逗号分隔">
+          </label>
+          <div id="reportList" class="info-list"></div>
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Access</div>
+            <div class="section-title">授权与系统状态</div>
+          </div>
+        </div>
+        <div class="info-list" id="authorizationStatus"></div>
+        <div class="info-list" id="sourceLabels"></div>
+        <div class="info-list" id="systemStatus"></div>
+      </section>
+
+      <section class="section-card form-panel">
+        <button class="btn" type="button" id="saveButton">保存修改</button>
+        <div class="action-row">
+          <button class="secondary-btn" type="button" id="archiveButton">归档病历</button>
+          <button class="danger-btn" type="button" id="deleteButton">删除病历</button>
+        </div>
+        <div id="statusMessage" class="empty-card">正在加载病历...</div>
+      </section>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="/chat.html" class="nav-item">
+      <span class="nav-icon">咨</span>
+      <span>咨询</span>
+    </a>
+    <a href="/pages/recipe/list.html" class="nav-item">
+      <span class="nav-icon">食</span>
+      <span>食谱</span>
+    </a>
+    <a href="/pages/exercise/list.html" class="nav-item">
+      <span class="nav-icon">练</span>
+      <span>课程</span>
+    </a>
+    <a href="/pages/profile/index.html" class="nav-item active">
+      <span class="nav-icon">我</span>
+      <span>我的</span>
+    </a>
+  </nav>
+
+  <script src="/scripts/auth-client.js"></script>
+  <script>
+    const API_BASE = '/acp';
+    let currentRecord = null;
+
+    const TYPE_LABELS = {
+      symptom: '症状',
+      visit: '就诊',
+      medication: '用药',
+      report: '检查报告',
+      ai_summary: 'AI 总结',
+    };
+
+    const STATUS_LABELS = {
+      draft: '草稿',
+      confirmed: '已确认',
+      archived: '已归档',
+    };
+
+    const SOURCE_LABELS = {
+      user: '用户记录',
+      doctor: '医生诊断/建议',
+      report: '报告来源',
+      ai: 'AI 整理',
+    };
+
+    function getAuth() {
+      return window.AcpAuth || null;
+    }
+
+    function getNode(id) {
+      return document.getElementById(id);
+    }
+
+    function setText(id, value) {
+      const node = getNode(id);
+      if (node) {
+        node.textContent = value;
+      }
+    }
+
+    function getValue(id) {
+      const node = getNode(id);
+      return node && typeof node.value === 'string' ? node.value.trim() : '';
+    }
+
+    function setValue(id, value) {
+      const node = getNode(id);
+      if (node) {
+        node.value = value == null ? '' : String(value);
+      }
+    }
+
+    function setChecked(id, checked) {
+      const node = getNode(id);
+      if (node) {
+        node.checked = !!checked;
+      }
+    }
+
+    function isMiniProgram() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isMiniProgramEnvironment === 'function' && auth.isMiniProgramEnvironment());
+    }
+
+    function isLoggedIn() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isLoggedInInCurrentEnvironment === 'function' && auth.isLoggedInInCurrentEnvironment());
+    }
+
+    function getLoginUrl() {
+      const current = window.location.pathname + window.location.search + window.location.hash;
+      return '/pages/login/index.html?redirect=' + encodeURIComponent(current);
+    }
+
+    function getRecordId() {
+      const search = String(window.location.search || '').replace(/^\?/, '');
+      const parts = search.split('&');
+      for (let index = 0; index < parts.length; index += 1) {
+        const pair = parts[index].split('=');
+        if (decodeURIComponent(pair[0] || '') === 'recordId') {
+          return decodeURIComponent(pair.slice(1).join('=') || '').trim();
+        }
+      }
+      return '';
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function splitList(value) {
+      return String(value || '')
+        .split(/[，,、\n]/)
+        .map(function(item) { return item.trim(); })
+        .filter(Boolean);
+    }
+
+    function toDateTimeLocalValue(value) {
+      const raw = String(value || '').trim();
+      if (!raw) {
+        return '';
+      }
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) {
+        return raw.slice(0, 16);
+      }
+      return '';
+    }
+
+    function formatTime(value) {
+      if (!value) {
+        return '未记录';
+      }
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return String(value);
+      }
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hour = String(date.getHours()).padStart(2, '0');
+      const minute = String(date.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day} ${hour}:${minute}`;
+    }
+
+    function setStatus(message) {
+      setText('statusMessage', message || '');
+    }
+
+    function handleAuthRejected() {
+      const auth = getAuth();
+      if (auth && typeof auth.clearToken === 'function') {
+        auth.clearToken();
+      }
+      if (isMiniProgram()) {
+        setStatus('小程序自动登录还没有完成，请从小程序首页重新进入或下拉刷新后再查看病历。');
+        return;
+      }
+      window.location.href = getLoginUrl();
+    }
+
+    async function requestJson(url, options) {
+      const auth = getAuth();
+      if (!auth || typeof auth.fetchWithAuth !== 'function') {
+        throw new Error('登录组件未加载，请刷新后重试。');
+      }
+
+      const res = await auth.fetchWithAuth(url, options || {});
+      const payload = await res.json();
+      if (res.status === 401 || (payload && payload.code === 401)) {
+        handleAuthRejected();
+        throw new Error('请先登录');
+      }
+      if (!res.ok || !payload || payload.code !== 0) {
+        throw new Error((payload && payload.message) || '请求失败');
+      }
+      return payload.data || {};
+    }
+
+    function renderReports(record) {
+      const ids = Array.isArray(record && record.linkedReportIds) ? record.linkedReportIds : [];
+      const node = getNode('reportList');
+      if (!node) {
+        return;
+      }
+      node.innerHTML = ids.length
+        ? ids.map(function(id) {
+            return `<div><strong>关联报告：</strong>${escapeHtml(id)}</div>`;
+          }).join('')
+        : '<div><strong>关联报告：</strong>暂无</div>';
+    }
+
+    function renderAuthorization(record) {
+      const consent = record && record.consent;
+      const node = getNode('authorizationStatus');
+      if (!node) {
+        return;
+      }
+      const consentText = consent
+        ? `敏感信息处理授权：已记录（${escapeHtml(formatTime(consent.grantedAt))}）`
+        : '敏感信息处理授权：未记录';
+      const referenceText = record && record.allowConsultationReference
+        ? '后续咨询参考：允许'
+        : '后续咨询参考：不允许';
+      node.innerHTML = `
+        <div><strong>${consentText}</strong></div>
+        <div><strong>${referenceText}</strong></div>
+        <div><strong>工作人员摘要授权：默认不可见</strong></div>
+      `;
+    }
+
+    function renderSourceLabels(record) {
+      const labels = record && record.sourceLabels ? record.sourceLabels : {};
+      const entries = Object.keys(labels);
+      const node = getNode('sourceLabels');
+      if (!node) {
+        return;
+      }
+      node.innerHTML = entries.length
+        ? entries.map(function(field) {
+            const source = SOURCE_LABELS[labels[field]] || labels[field];
+            return `<div><strong>来源：</strong>${escapeHtml(field)} · ${escapeHtml(source)}</div>`;
+          }).join('')
+        : '<div><strong>来源：</strong>暂无来源标签</div>';
+    }
+
+    function renderSystemStatus(record) {
+      const node = getNode('systemStatus');
+      if (!node) {
+        return;
+      }
+      node.innerHTML = `
+        <div><strong>系统状态：</strong>${escapeHtml(STATUS_LABELS[record.status] || record.status || '未知')}</div>
+        <div><strong>创建时间：</strong>${escapeHtml(formatTime(record.createdAt))}</div>
+        <div><strong>更新时间：</strong>${escapeHtml(formatTime(record.updatedAt))}</div>
+        <div><strong>确认时间：</strong>${escapeHtml(formatTime(record.confirmedAt))}</div>
+        <div><strong>归档时间：</strong>${escapeHtml(formatTime(record.archivedAt))}</div>
+      `;
+    }
+
+    function renderRecord(record) {
+      currentRecord = record || null;
+      setText('detailTitle', record && record.title ? record.title : '病历详情');
+      setText('statusBadge', STATUS_LABELS[record && record.status] || '未确认');
+      setText('referenceBadge', record && record.allowConsultationReference ? '咨询可参考' : '咨询不参考');
+      setValue('titleInput', record && record.title);
+      setValue('typeSelect', record && record.type ? record.type : 'symptom');
+      setValue('occurredAtInput', toDateTimeLocalValue(record && record.occurredAt));
+      setValue('mainIssueInput', record && record.mainIssue);
+      setValue('descriptionInput', record && record.description);
+      setChecked('allowReferenceInput', !!(record && record.allowConsultationReference));
+      setValue('symptomsInput', Array.isArray(record && record.symptoms) ? record.symptoms.join('，') : '');
+      setValue('severityInput', record && record.severity);
+      setValue('durationInput', record && record.duration);
+      setValue('diagnosisInput', record && record.diagnosis);
+      setValue('visitOrganizationInput', record && record.visitOrganization);
+      setValue('departmentInput', record && record.department);
+      setValue('doctorAdviceInput', record && record.doctorAdvice);
+      setValue('aiSummaryInput', record && record.aiSummary);
+      setValue('aiTagsInput', Array.isArray(record && record.aiTags) ? record.aiTags.join('，') : '');
+      setValue('referenceNotesInput', record && record.consultationReferenceNotes);
+      setValue('linkedReportIdsInput', Array.isArray(record && record.linkedReportIds) ? record.linkedReportIds.join('，') : '');
+      renderReports(record);
+      renderAuthorization(record);
+      renderSourceLabels(record);
+      renderSystemStatus(record || {});
+      const archiveButton = getNode('archiveButton');
+      if (archiveButton) {
+        archiveButton.disabled = !!(record && record.status === 'archived');
+      }
+      setStatus('');
+    }
+
+    function readUpdatePayload() {
+      return {
+        title: getValue('titleInput'),
+        type: getValue('typeSelect') || 'symptom',
+        occurredAt: getValue('occurredAtInput') || (currentRecord && currentRecord.occurredAt) || '',
+        allowConsultationReference: !!(getNode('allowReferenceInput') && getNode('allowReferenceInput').checked),
+        mainIssue: getValue('mainIssueInput'),
+        description: getValue('descriptionInput'),
+        symptoms: splitList(getValue('symptomsInput')),
+        severity: getValue('severityInput'),
+        duration: getValue('durationInput'),
+        diagnosis: getValue('diagnosisInput'),
+        visitOrganization: getValue('visitOrganizationInput'),
+        department: getValue('departmentInput'),
+        doctorAdvice: getValue('doctorAdviceInput'),
+        linkedReportIds: splitList(getValue('linkedReportIdsInput')),
+        aiSummary: getValue('aiSummaryInput'),
+        aiTags: splitList(getValue('aiTagsInput')),
+        consultationReferenceNotes: getValue('referenceNotesInput'),
+      };
+    }
+
+    async function loadRecord() {
+      const recordId = getRecordId();
+      if (!recordId) {
+        setStatus('病历 ID 缺失。');
+        return null;
+      }
+      setStatus('正在加载病历...');
+      try {
+        const data = await requestJson(`${API_BASE}/medical-records/${encodeURIComponent(recordId)}`);
+        renderRecord(data.record);
+        return data.record;
+      } catch (error) {
+        console.error('加载病历详情失败', error);
+        setStatus(error && error.message ? error.message : '病历加载失败，请稍后重试。');
+        return null;
+      }
+    }
+
+    async function saveRecord() {
+      if (!currentRecord || !currentRecord.id) {
+        throw new Error('病历尚未加载。');
+      }
+      setStatus('正在保存修改...');
+      const data = await requestJson(`${API_BASE}/medical-records/${encodeURIComponent(currentRecord.id)}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(readUpdatePayload()),
+      });
+      renderRecord(data.record);
+      setStatus('病历已保存。');
+      return data.record;
+    }
+
+    async function updateConsultationReference(allowConsultationReference) {
+      if (!currentRecord || !currentRecord.id) {
+        throw new Error('病历尚未加载。');
+      }
+      setStatus('正在更新咨询参考设置...');
+      const data = await requestJson(`${API_BASE}/medical-records/${encodeURIComponent(currentRecord.id)}/consultation-reference`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          allowConsultationReference: !!allowConsultationReference,
+        }),
+      });
+      renderRecord(data.record);
+      setStatus(data.record && data.record.allowConsultationReference ? '已允许后续咨询参考。' : '已关闭后续咨询参考。');
+      return data.record;
+    }
+
+    async function archiveRecord() {
+      if (!currentRecord || !currentRecord.id) {
+        throw new Error('病历尚未加载。');
+      }
+      setStatus('正在归档病历...');
+      const data = await requestJson(`${API_BASE}/medical-records/${encodeURIComponent(currentRecord.id)}/archive`, {
+        method: 'POST',
+      });
+      renderRecord(data.record);
+      setStatus('病历已归档。');
+      return data.record;
+    }
+
+    async function deleteRecord() {
+      if (!currentRecord || !currentRecord.id) {
+        throw new Error('病历尚未加载。');
+      }
+      if (typeof window.confirm === 'function' && !window.confirm('删除后这条病历不会再用于咨询、画像或授权摘要，确认删除？')) {
+        return null;
+      }
+      setStatus('正在删除病历...');
+      await requestJson(`${API_BASE}/medical-records/${encodeURIComponent(currentRecord.id)}`, {
+        method: 'DELETE',
+      });
+      window.location.href = '/pages/medical-records/index.html';
+      return true;
+    }
+
+    function bindClick(id, handler) {
+      const node = getNode(id);
+      if (!node) {
+        return;
+      }
+      node.addEventListener('click', function() {
+        handler().catch(function(error) {
+          console.error('病历操作失败', error);
+          setStatus(error && error.message ? error.message : '病历操作失败，请稍后重试。');
+        });
+      });
+    }
+
+    function setupBackLink() {
+      const backLink = getNode('backLink');
+      if (!backLink) {
+        return;
+      }
+      backLink.addEventListener('click', function(event) {
+        if (window.history.length > 1) {
+          event.preventDefault();
+          window.history.back();
+        }
+      });
+    }
+
+    function setupInteractions() {
+      setupBackLink();
+      bindClick('saveButton', saveRecord);
+      bindClick('archiveButton', archiveRecord);
+      bindClick('deleteButton', deleteRecord);
+      const referenceInput = getNode('allowReferenceInput');
+      if (referenceInput) {
+        referenceInput.addEventListener('change', function() {
+          updateConsultationReference(!!referenceInput.checked).catch(function(error) {
+            console.error('设置病历咨询参考失败', error);
+            if (currentRecord) {
+              setChecked('allowReferenceInput', !!currentRecord.allowConsultationReference);
+            }
+            setStatus(error && error.message ? error.message : '咨询参考设置失败，请稍后重试。');
+          });
+        });
+      }
+    }
+
+    window.__MedicalRecordDetailPage = {
+      loadRecord: loadRecord,
+      saveRecord: saveRecord,
+      archiveRecord: archiveRecord,
+      deleteRecord: deleteRecord,
+      updateConsultationReference: updateConsultationReference,
+      readUpdatePayload: readUpdatePayload,
+    };
+
+    if (!isLoggedIn()) {
+      if (isMiniProgram()) {
+        setStatus('小程序自动登录还没有完成，请从小程序首页重新进入或下拉刷新后再查看病历。');
+        window.__MedicalRecordDetailPage.initialLoad = Promise.resolve(null);
+      } else {
+        window.location.href = getLoginUrl();
+        window.__MedicalRecordDetailPage.initialLoad = Promise.resolve(null);
+      }
+    } else {
+      setupInteractions();
+      window.__MedicalRecordDetailPage.initialLoad = loadRecord();
+    }
+  </script>
+</body>
+</html>

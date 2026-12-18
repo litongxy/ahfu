@@ -109,7 +109,7 @@
           <div class="profile-avatar" id="profileAvatar" aria-label="随机头像"></div>
           <div class="hero-copy">
             <h1 class="hero-title" id="profileTitle">游客用户</h1>
-            <p class="hero-subtitle" id="profileSubtitle">请先手机号登录，登录后可查看你自己填写的档案与报告。</p>
+            <p class="hero-subtitle" id="profileSubtitle">请先登录，登录后可查看当前账号下的健康档案与体检报告。</p>
           </div>
         </div>
       </header>
@@ -127,6 +127,11 @@
             <div class="quick-card-label">资料维护</div>
             <div class="quick-card-title">健康档案</div>
             <div class="quick-card-desc">维护基础体征、病史和生活方式。</div>
+          </a>
+          <a href="/pages/medical-records/index.html" class="quick-card">
+            <div class="quick-card-label">健康历史</div>
+            <div class="quick-card-title">病历</div>
+            <div class="quick-card-desc">整理症状、诊断、用药和就诊记录。</div>
           </a>
           <a href="/pages/report-analysis/index.html" class="quick-card">
             <div class="quick-card-label">智能服务</div>
@@ -153,6 +158,14 @@
           </span>
           <span class="row-trailing">进入</span>
         </a>
+        <a href="/pages/medical-records/index.html" class="list-row">
+          <span class="row-icon">历</span>
+          <span class="row-body">
+            <span class="row-title">病历</span>
+            <span class="row-meta">查看当前账号下的症状、诊断和用药记录</span>
+          </span>
+          <span class="row-trailing">进入</span>
+        </a>
         <a href="/chat.html" class="list-row">
           <span class="row-icon">问</span>
           <span class="row-body">
@@ -163,7 +176,7 @@
         </a>
       </section>
 
-      <div class="sticky-cta">
+      <div class="sticky-cta" id="logoutCta" hidden>
         <button class="btn btn-danger-outline" id="logoutBtn">退出登录</button>
       </div>
     </div>
@@ -197,33 +210,48 @@
       }
     }
 
-    function maskPhone(phone) {
-      if (!phone || phone.length !== 11) {
-        return phone || '';
-      }
-      return phone.slice(0, 3) + '****' + phone.slice(7);
-    }
+	    function maskPhone(phone) {
+	      if (!phone || phone.length !== 11) {
+	        return phone || '';
+	      }
+	      return phone.slice(0, 3) + '****' + phone.slice(7);
+	    }
 
-    function getAuthState() {
-      const auth = window.AcpAuth || null;
-      const loginType = auth && typeof auth.getLoginType === 'function' ? auth.getLoginType() : null;
-      const phone = auth && typeof auth.getPhone === 'function' ? auth.getPhone() : null;
-      return {
-        hasAuth: !!auth,
-        loginType: loginType,
-        phone: phone,
-      };
-    }
+	    function getAuthState() {
+	      const auth = window.AcpAuth || null;
+	      const loginType = auth && typeof auth.getLoginType === 'function' ? auth.getLoginType() : null;
+	      const isMiniProgram = auth && typeof auth.isMiniProgramEnvironment === 'function'
+	        ? auth.isMiniProgramEnvironment()
+	        : false;
+	      const isAuthenticated = auth && typeof auth.isLoggedInInCurrentEnvironment === 'function'
+	        ? auth.isLoggedInInCurrentEnvironment()
+	        : false;
+	      const phone = auth && typeof auth.getPhone === 'function' ? auth.getPhone() : null;
+	      return {
+	        loginType: loginType,
+	        isMiniProgram: isMiniProgram,
+	        isAuthenticated: isAuthenticated,
+	        phone: phone,
+	      };
+	    }
 
-    function getLoginUrl() {
-      const current = window.location.pathname + window.location.search + window.location.hash;
-      return '/pages/login/index.html?redirect=' + encodeURIComponent(current);
-    }
+	    function getLoginUrl() {
+	      const current = window.location.pathname + window.location.search + window.location.hash;
+	      return '/pages/login/index.html?redirect=' + encodeURIComponent(current);
+	    }
 
-    function hashToUint32(input) {
-      let hash = 2166136261;
-      for (let i = 0; i < input.length; i += 1) {
-        hash ^= input.charCodeAt(i);
+	    function setLogoutVisible(visible) {
+	      const cta = document.getElementById('logoutCta');
+	      if (!cta) {
+	        return;
+	      }
+	      cta.hidden = !visible;
+	    }
+
+	    function hashToUint32(input) {
+	      let hash = 2166136261;
+	      for (let i = 0; i < input.length; i += 1) {
+	        hash ^= input.charCodeAt(i);
         hash = Math.imul(hash, 16777619);
       }
       return hash >>> 0;
@@ -331,47 +359,69 @@
       entry.setAttribute('tabindex', enabled ? '0' : '-1');
     }
 
-    function triggerHeroLoginEntry() {
-      const authState = getAuthState();
-      if (authState.loginType === 'phone' && authState.phone) {
-        return;
-      }
-      window.location.href = getLoginUrl();
-    }
+	    function triggerHeroLoginEntry() {
+	      const authState = getAuthState();
+	      if (authState.isAuthenticated) {
+	        return;
+	      }
+	      if (authState.isMiniProgram) {
+	        return;
+	      }
+	      window.location.href = getLoginUrl();
+	    }
 
-    function applyGuestState() {
-      setRandomAvatar();
-      setText('profileTitle', '游客用户');
-      setText('profileSubtitle', '请先手机号登录，登录后可查看你自己填写的档案与报告。');
-      setHeroLoginEntryEnabled(true);
-    }
+	    function applyGuestState() {
+	      const authState = getAuthState();
+	      setRandomAvatar();
+	      setText('profileTitle', '游客用户');
+	      setText('profileSubtitle', '请先登录，登录后可查看当前账号下的健康档案、病历与体检报告。');
+	      setHeroLoginEntryEnabled(!authState.isMiniProgram);
+	    }
 
-    function applyPhoneState(phone) {
-      const masked = maskPhone(phone);
-      setRandomAvatar(phone || masked || 'user');
-      setText('profileTitle', masked || '已登录用户');
-      setText('profileSubtitle', '你可以查看并维护当前手机号下的健康档案和体检报告。');
-      setHeroLoginEntryEnabled(false);
-    }
+	    function applyLoggedInState(loginType, phone) {
+	      const masked = maskPhone(phone);
+	      const isWechatLogin = loginType === 'wechat';
+	      setRandomAvatar(phone || masked || (isWechatLogin ? 'wechat' : 'user'));
+	      setText('profileTitle', masked || (isWechatLogin ? '微信小程序用户' : '已登录用户'));
+	      setText(
+	        'profileSubtitle',
+	        isWechatLogin
+	          ? '你正在使用微信小程序自动登录，可直接查看当前账号下的健康档案、病历和体检报告。'
+	          : '你可以查看并维护当前账号下的健康档案、病历和体检报告。'
+	      );
+	      setHeroLoginEntryEnabled(false);
+	    }
 
-    function bindEvents() {
-      const logoutBtn = document.getElementById('logoutBtn');
-      if (logoutBtn) {
-        logoutBtn.addEventListener('click', function () {
-          if (window.AcpAuth && typeof window.AcpAuth.logout === 'function') {
-            window.AcpAuth.logout({
-              redirectTo: getLoginUrl(),
-            });
-            return;
-          }
+	    function bindEvents() {
+	      const logoutBtn = document.getElementById('logoutBtn');
+	      if (logoutBtn) {
+	        logoutBtn.addEventListener('click', function () {
+	          const auth = window.AcpAuth || null;
+	          const isMiniProgram = auth && typeof auth.isMiniProgramEnvironment === 'function'
+	            ? auth.isMiniProgramEnvironment()
+	            : false;
 
-          if (window.AcpAuth && typeof window.AcpAuth.clearToken === 'function') {
-            window.AcpAuth.clearToken();
-          }
-          applyGuestState();
-          window.location.href = getLoginUrl();
-        });
-      }
+	          if (auth && typeof auth.logout === 'function') {
+	            auth.logout({
+	              redirectTo: isMiniProgram ? null : getLoginUrl(),
+	            });
+	            if (isMiniProgram) {
+	              setLogoutVisible(false);
+	              applyGuestState();
+	            }
+	            return;
+	          }
+
+	          if (auth && typeof auth.clearToken === 'function') {
+	            auth.clearToken();
+	          }
+	          setLogoutVisible(false);
+	          applyGuestState();
+	          if (!isMiniProgram) {
+	            window.location.href = getLoginUrl();
+	          }
+	        });
+	      }
 
       const heroLoginEntry = document.getElementById('heroLoginEntry');
       if (heroLoginEntry) {
@@ -388,17 +438,19 @@
       }
     }
 
-    async function bootstrap() {
-      bindEvents();
-      const authState = getAuthState();
+	    async function bootstrap() {
+	      bindEvents();
+	      const authState = getAuthState();
 
-      if (authState.loginType !== 'phone' || !authState.phone) {
-        applyGuestState();
-        return;
-      }
+	      setLogoutVisible(authState.isAuthenticated);
 
-      applyPhoneState(authState.phone);
-    }
+	      if (!authState.isAuthenticated) {
+	        applyGuestState();
+	        return;
+	      }
+
+	      applyLoggedInState(authState.loginType, authState.phone);
+	    }
 
     bootstrap();
   </script>

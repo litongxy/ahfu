@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>病历 - 同仁堂</title>
+  <link rel="stylesheet" href="/styles/common.css">
+  <style>
+    .record-summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .record-summary-card {
+      padding: 12px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .record-summary-card strong {
+      display: block;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+
+    .record-summary-card span {
+      display: block;
+      margin-top: 5px;
+      font-size: 11px;
+      color: rgba(248, 255, 246, 0.78);
+    }
+
+    .record-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .record-item {
+      display: block;
+      padding: 13px;
+      border-radius: 16px;
+      background: var(--bg-muted);
+      border: 1px solid var(--border-soft);
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .record-detail-link {
+      display: block;
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .record-item-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .record-title {
+      min-width: 0;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .record-status {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      min-height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(95, 159, 69, 0.18);
+      background: rgba(95, 159, 69, 0.1);
+      color: var(--brand-700);
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .record-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .record-meta span {
+      display: inline-flex;
+      align-items: center;
+      min-height: 24px;
+      padding: 0 8px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      color: var(--text-secondary);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .reference-toggle {
+      width: 100%;
+      min-height: 36px;
+      margin-top: 10px;
+      border: 1px solid rgba(95, 159, 69, 0.24);
+      border-radius: 12px;
+      background: var(--bg-elevated);
+      color: var(--brand-700);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .reference-toggle.is-off {
+      border-color: var(--border-soft);
+      color: var(--text-secondary);
+    }
+
+    .record-create-panel {
+      display: grid;
+      gap: 10px;
+    }
+
+    .record-create-panel p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--text-secondary);
+    }
+
+    .mini-auth-panel {
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--warning-50);
+      border: 1px solid rgba(181, 119, 18, 0.16);
+      color: var(--text-secondary);
+      line-height: 1.65;
+      font-size: 13px;
+    }
+
+    @media (max-width: 480px) {
+      .record-summary {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body class="is-transparent">
+  <div class="page-shell">
+    <div class="page-body page-stack">
+      <header class="page-hero">
+        <div class="topbar">
+          <a href="/pages/profile/index.html" class="back-link" id="backLink" aria-label="返回上一页">
+            <span aria-hidden="true">‹</span>
+            <span>返回</span>
+          </a>
+          <a href="/chat.html" class="hero-action">前往咨询</a>
+        </div>
+
+        <div class="hero-copy">
+          <div class="eyebrow">Medical Records</div>
+          <h1 class="hero-title">病历</h1>
+          <p class="hero-subtitle">把症状、诊断、用药、检查报告和就诊记录放在一起，后续咨询时更容易还原健康历史。</p>
+        </div>
+
+        <div class="record-summary">
+          <div class="record-summary-card">
+            <strong id="totalCount">--</strong>
+            <span>当前账号病历</span>
+          </div>
+          <div class="record-summary-card">
+            <strong id="referenceCount">--</strong>
+            <span>可用于咨询参考</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Records</div>
+            <div class="section-title">病历列表</div>
+            <div class="section-subtitle">只展示当前登录账号下的病历。</div>
+          </div>
+        </div>
+        <div id="recordList" class="record-list">
+          <div class="empty-card">正在加载病历...</div>
+        </div>
+      </section>
+
+      <section class="section-card">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Create</div>
+            <div class="section-title">新增病历</div>
+          </div>
+        </div>
+        <div class="record-create-panel">
+          <p>可以通过上传检查报告、上传图片、粘贴文字或手动填写创建草稿。AI 整理结果需要你确认后才会保存为病历。</p>
+          <a class="btn" href="/pages/medical-records/create.html">新增病历</a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="/chat.html" class="nav-item">
+      <span class="nav-icon">咨</span>
+      <span>咨询</span>
+    </a>
+    <a href="/pages/recipe/list.html" class="nav-item">
+      <span class="nav-icon">食</span>
+      <span>食谱</span>
+    </a>
+    <a href="/pages/exercise/list.html" class="nav-item">
+      <span class="nav-icon">练</span>
+      <span>课程</span>
+    </a>
+    <a href="/pages/profile/index.html" class="nav-item active">
+      <span class="nav-icon">我</span>
+      <span>我的</span>
+    </a>
+  </nav>
+
+  <script src="/scripts/auth-client.js"></script>
+  <script>
+    const API_BASE = '/acp';
+
+    const TYPE_LABELS = {
+      symptom: '症状',
+      visit: '就诊',
+      medication: '用药',
+      report: '检查报告',
+      ai_summary: 'AI 总结',
+    };
+
+    const STATUS_LABELS = {
+      draft: '草稿',
+      confirmed: '已确认',
+      archived: '已归档',
+    };
+
+    function getAuth() {
+      return window.AcpAuth || null;
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setText(id, value) {
+      const node = document.getElementById(id);
+      if (node) {
+        node.textContent = value;
+      }
+    }
+
+    function isMiniProgram() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isMiniProgramEnvironment === 'function' && auth.isMiniProgramEnvironment());
+    }
+
+    function isLoggedIn() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isLoggedInInCurrentEnvironment === 'function' && auth.isLoggedInInCurrentEnvironment());
+    }
+
+    function getLoginUrl() {
+      const current = window.location.pathname + window.location.search + window.location.hash;
+      return '/pages/login/index.html?redirect=' + encodeURIComponent(current);
+    }
+
+    function handleAuthRejected() {
+      const auth = getAuth();
+      if (auth && typeof auth.clearToken === 'function') {
+        auth.clearToken();
+      }
+
+      if (isMiniProgram()) {
+        renderMiniProgramAuthPending();
+        return;
+      }
+
+      window.location.href = getLoginUrl();
+    }
+
+    function setupBackLink() {
+      const backLink = document.getElementById('backLink');
+      if (!backLink) {
+        return;
+      }
+
+      backLink.addEventListener('click', function(event) {
+        if (window.history.length > 1) {
+          event.preventDefault();
+          window.history.back();
+        }
+      });
+    }
+
+    function renderLoading() {
+      setText('totalCount', '--');
+      setText('referenceCount', '--');
+      document.getElementById('recordList').innerHTML = '<div class="empty-card">正在加载病历...</div>';
+    }
+
+    function renderMiniProgramAuthPending() {
+      setText('totalCount', '0');
+      setText('referenceCount', '0');
+      document.getElementById('recordList').innerHTML = `
+        <div class="mini-auth-panel">
+          小程序自动登录还没有完成，请从小程序首页重新进入或下拉刷新后再查看病历。
+        </div>
+      `;
+    }
+
+    function renderError(message) {
+      setText('totalCount', '--');
+      setText('referenceCount', '--');
+      document.getElementById('recordList').innerHTML = `
+        <div class="empty-card">${escapeHtml(message || '病历加载失败，请稍后重试。')}</div>
+      `;
+    }
+
+    function renderEmpty() {
+      setText('totalCount', '0');
+      setText('referenceCount', '0');
+      document.getElementById('recordList').innerHTML = `
+        <div class="empty-card">
+          当前还没有病历。你可以先从后续开放的新增入口记录症状、诊断、用药或就诊信息。
+        </div>
+      `;
+    }
+
+    function formatOccurredAt(value) {
+      if (!value) {
+        return '时间未记录';
+      }
+
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) {
+        return String(value);
+      }
+
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const hour = String(date.getHours()).padStart(2, '0');
+      const minute = String(date.getMinutes()).padStart(2, '0');
+      return `${year}-${month}-${day} ${hour}:${minute}`;
+    }
+
+    function getTypeLabel(type) {
+      return TYPE_LABELS[type] || '其他';
+    }
+
+    function getStatusLabel(status) {
+      return STATUS_LABELS[status] || '未确认';
+    }
+
+    function getReferenceLabel(record) {
+      return record && record.allowConsultationReference ? '咨询可参考' : '咨询不参考';
+    }
+
+    function getReferenceToggleText(record) {
+      return record && record.allowConsultationReference ? '关闭咨询参考' : '允许咨询参考';
+    }
+
+    function normalizeRecords(payload) {
+      const data = payload && payload.data ? payload.data : {};
+      const list = Array.isArray(data.list) ? data.list : [];
+      return list.filter(function(record) {
+        return record && record.id;
+      });
+    }
+
+    function renderRecords(records) {
+      if (!records.length) {
+        renderEmpty();
+        return;
+      }
+
+      const referenceCount = records.filter(function(record) {
+        return !!record.allowConsultationReference;
+      }).length;
+
+      setText('totalCount', String(records.length));
+      setText('referenceCount', String(referenceCount));
+
+      document.getElementById('recordList').innerHTML = records.map(function(record) {
+        const title = record.title || '未命名病历';
+        const detailUrl = `/pages/medical-records/detail.html?recordId=${encodeURIComponent(record.id)}`;
+        const toggleClass = record.allowConsultationReference ? '' : ' is-off';
+        return `
+          <article class="record-item">
+            <a class="record-detail-link" href="${detailUrl}">
+            <div class="record-item-top">
+              <div class="record-title">${escapeHtml(title)}</div>
+              <div class="record-status">${escapeHtml(getStatusLabel(record.status))}</div>
+            </div>
+            <div class="record-meta">
+              <span>${escapeHtml(getTypeLabel(record.type))}</span>
+              <span>${escapeHtml(formatOccurredAt(record.occurredAt))}</span>
+              <span>${escapeHtml(getReferenceLabel(record))}</span>
+            </div>
+            </a>
+            <button class="reference-toggle${toggleClass}" type="button" data-reference-record-id="${escapeHtml(record.id)}" data-reference-next="${record.allowConsultationReference ? 'false' : 'true'}">
+              ${escapeHtml(getReferenceToggleText(record))}
+            </button>
+          </article>
+        `;
+      }).join('');
+      bindReferenceToggles();
+    }
+
+    async function updateConsultationReference(recordId, allowConsultationReference) {
+      const auth = getAuth();
+      if (!auth || typeof auth.fetchWithAuth !== 'function') {
+        renderError('登录组件未加载，请刷新后重试。');
+        return null;
+      }
+
+      const res = await auth.fetchWithAuth(`${API_BASE}/medical-records/${encodeURIComponent(recordId)}/consultation-reference`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          allowConsultationReference: !!allowConsultationReference,
+        }),
+      });
+      const payload = await res.json();
+      if (res.status === 401 || (payload && payload.code === 401)) {
+        handleAuthRejected();
+        return null;
+      }
+      if (!res.ok || !payload || payload.code !== 0) {
+        throw new Error((payload && payload.message) || '咨询参考设置失败');
+      }
+      return payload.data && payload.data.record;
+    }
+
+    function bindReferenceToggles() {
+      const buttons = document.querySelectorAll('[data-reference-record-id]');
+      buttons.forEach(function(button) {
+        button.addEventListener('click', function(event) {
+          event.preventDefault();
+          event.stopPropagation();
+          const recordId = button.dataset.referenceRecordId || '';
+          const next = button.dataset.referenceNext === 'true';
+          button.disabled = true;
+          updateConsultationReference(recordId, next)
+            .then(function() {
+              return loadRecords();
+            })
+            .catch(function(error) {
+              console.error('设置病历咨询参考失败', error);
+              renderError(error && error.message ? error.message : '咨询参考设置失败，请稍后重试。');
+            })
+            .finally(function() {
+              button.disabled = false;
+            });
+        });
+      });
+    }
+
+    async function loadRecords() {
+      renderLoading();
+
+      if (!isLoggedIn()) {
+        if (isMiniProgram()) {
+          renderMiniProgramAuthPending();
+          return;
+        }
+        window.location.href = getLoginUrl();
+        return;
+      }
+
+      const auth = getAuth();
+      if (!auth || typeof auth.fetchWithAuth !== 'function') {
+        renderError('登录组件未加载，请刷新后重试。');
+        return;
+      }
+
+      try {
+        const res = await auth.fetchWithAuth(`${API_BASE}/medical-records`);
+        const payload = await res.json();
+        if (res.status === 401 || (payload && payload.code === 401)) {
+          handleAuthRejected();
+          return;
+        }
+        if (!res.ok || !payload || payload.code !== 0) {
+          throw new Error((payload && payload.message) || '病历加载失败');
+        }
+
+        renderRecords(normalizeRecords(payload));
+      } catch (error) {
+        console.error('加载病历失败', error);
+        renderError(error && error.message ? error.message : '病历加载失败，请稍后重试。');
+      }
+    }
+
+    setupBackLink();
+    loadRecords();
+    window.__MedicalRecordsPage = {
+      loadRecords: loadRecords,
+      handleAuthRejected: handleAuthRejected,
+      updateConsultationReference: updateConsultationReference,
+    };
+  </script>
+</body>
+</html>

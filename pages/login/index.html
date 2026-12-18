@@ -236,13 +236,33 @@
     async function bootstrap() {
       bindEvents();
 
-      if (window.AcpAuth && typeof window.AcpAuth.ensurePhoneLogin === 'function') {
+      const auth = window.AcpAuth || null;
+      const isMiniProgram = auth && typeof auth.isMiniProgramEnvironment === 'function'
+        ? auth.isMiniProgramEnvironment()
+        : false;
+
+      if (auth && typeof auth.ensurePhoneLogin === 'function') {
         try {
-          await window.AcpAuth.ensurePhoneLogin({ redirect: false });
+          await auth.ensurePhoneLogin({ redirect: false });
           window.location.href = getRedirectPath();
           return;
         } catch (error) {
-          // Keep current page and allow login/register.
+          if (isMiniProgram) {
+            const modeSwitch = document.querySelector('.auth-mode-switch');
+            const authForm = document.getElementById('authForm');
+            const tips = document.querySelector('.auth-tips');
+            if (modeSwitch) {
+              modeSwitch.hidden = true;
+            }
+            if (authForm) {
+              authForm.hidden = true;
+            }
+            if (tips) {
+              tips.textContent = '小程序中已启用微信自动登录，请从小程序首页重新进入。';
+            }
+            showError('小程序自动登录未完成，请从小程序首页重新进入。');
+            return;
+          }
         }
       }
     }

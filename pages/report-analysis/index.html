@@ -169,6 +169,85 @@
       gap: 10px;
     }
 
+    .report-qa-panel {
+      display: grid;
+      gap: 10px;
+      margin-bottom: 4px;
+      padding: 14px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(95, 159, 69, 0.1), rgba(95, 159, 69, 0.04));
+      border: 1px solid rgba(95, 159, 69, 0.18);
+    }
+
+    .report-qa-heading strong {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .report-qa-heading span {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+    }
+
+    .report-question-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .report-question-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 64px;
+      padding: 11px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.76);
+      border: 1px solid rgba(95, 159, 69, 0.15);
+      box-shadow: 0 10px 22px rgba(68, 102, 49, 0.06);
+      transition:
+        transform var(--duration-fast) var(--ease-out),
+        border-color var(--duration-fast) var(--ease-out),
+        box-shadow var(--duration-fast) var(--ease-out);
+    }
+
+    .report-question-link:active {
+      transform: translateY(1px);
+      box-shadow: 0 6px 14px rgba(68, 102, 49, 0.06);
+    }
+
+    .report-question-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: rgba(95, 159, 69, 0.12);
+      color: var(--brand-700);
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .report-question-copy strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .report-question-copy span {
+      display: block;
+      margin-top: 3px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+    }
+
     .recommend-link {
       display: flex;
       align-items: center;
@@ -303,14 +382,21 @@
       return fetch(url, options);
     }
 
-    function isPhoneLoggedIn() {
+    function isLoggedIn() {
+      if (window.AcpAuth && typeof window.AcpAuth.isLoggedInInCurrentEnvironment === 'function') {
+        return window.AcpAuth.isLoggedInInCurrentEnvironment();
+      }
       if (!window.AcpAuth || typeof window.AcpAuth.getLoginType !== 'function') {
         return false;
       }
-      return window.AcpAuth.getLoginType() === 'phone';
+      return !!window.AcpAuth.getLoginType();
     }
 
     function redirectToPhoneLogin() {
+      if (window.AcpAuth && typeof window.AcpAuth.isMiniProgramEnvironment === 'function' && window.AcpAuth.isMiniProgramEnvironment()) {
+        return;
+      }
+
       const current = window.location.pathname + window.location.search + window.location.hash;
       window.location.href = '/pages/login/index.html?redirect=' + encodeURIComponent(current);
     }
@@ -478,7 +564,140 @@
       return '结合当前报告生成的后续建议。';
     }
 
+    function getReportSeverityRank(item) {
+      const severity = item && item.severity;
+      if (severity === 'serious') return 3;
+      if (severity === 'abnormal') return 2;
+      if (severity === 'slight') return 1;
+      return 0;
+    }
+
+    function normalizeIndicatorName(name) {
+      return String(name || '').trim().replace(/\s+/g, '');
+    }
+
+    function compareReportIndicators(a, b) {
+      const rankDiff = getReportSeverityRank(b) - getReportSeverityRank(a);
+      if (rankDiff !== 0) {
+        return rankDiff;
+      }
+      return String(a && a.name || '').localeCompare(String(b && b.name || ''), 'zh-Hans-CN');
+    }
+
+    function buildChatAskHref(question) {
+      const params = new URLSearchParams();
+      params.set('ask', question);
+      return '/chat.html?' + params.toString();
+    }
+
+    function getReportQuestionPrompts(report) {
+      const indicators = Array.isArray(report && report.indicators) ? report.indicators : [];
+      const anomalyItems = indicators
+        .filter(function(item) { return item && item.isAnomaly; })
+        .sort(compareReportIndicators);
+      const names = [];
+      const seenNames = new Set();
+
+      anomalyItems.forEach(function(item) {
+        const name = normalizeIndicatorName(item && item.name);
+        if (!name || seenNames.has(name)) {
+          return;
+        }
+        seenNames.add(name);
+        names.push(name);
+      });
+
+      const topNames = names.slice(0, 2);
+
+      if (anomalyItems.length > 0) {
+        const focusText = topNames.length > 0 ? topNames.join('、') : '这些异常指标';
+        const prompts = [
+          {
+            icon: '问',
+            title: '重点异常解读',
+            subtitle: topNames.length > 0 ? '优先看 ' + focusText : '先厘清最需要关注的指标',
+            question: '这份体检报告里的' + focusText + '需要重点关注吗？请结合我的最近报告解释原因和风险。',
+          },
+          {
+            icon: '调',
+            title: '生活方式调整',
+            subtitle: '整理饮食、运动和作息建议',
+            question: '针对这份体检报告的异常指标，我接下来1个月在饮食、运动和作息上应该怎么调整？',
+          },
+          {
+            icon: '医',
+            title: '就医与复查',
+            subtitle: '确认红旗症状和复查节奏',
+            question: '这份体检报告的异常项哪些情况需要尽快就医？多久复查比较合适？',
+          },
+        ];
+
+        if (anomalyItems.length > 1) {
+          prompts.push({
+            icon: '联',
+            title: '指标关联分析',
+            subtitle: '看看异常之间是否相互影响',
+            question: '这份体检报告里的异常指标之间可能有关联吗？请帮我按重要程度梳理。',
+          });
+        }
+
+        return prompts;
+      }
+
+      return [
+        {
+          icon: '稳',
+          title: '保持当前状态',
+          subtitle: '生成日常维护建议',
+          question: '这份体检报告没有明显异常时，我接下来应该如何保持当前健康状态？',
+        },
+        {
+          icon: '查',
+          title: '下次体检关注',
+          subtitle: '提前规划复查重点',
+          question: '结合我的最近体检报告，我下次体检应该重点关注哪些指标？',
+        },
+        {
+          icon: '月',
+          title: '1个月健康计划',
+          subtitle: '形成饮食、运动、作息行动清单',
+          question: '请根据我的最近体检报告，帮我制定一个接下来1个月的健康维护计划。',
+        },
+      ];
+    }
+
+    function renderReportQuestionPrompts(report) {
+      const prompts = getReportQuestionPrompts(report);
+      if (!prompts.length) {
+        return '';
+      }
+
+      return `
+        <div class="report-qa-panel">
+          <div class="report-qa-heading">
+            <strong>基于这份报告，你可以继续问</strong>
+            <span>聊天会结合你的健康画像和最近体检报告回答。</span>
+          </div>
+          <div class="report-question-grid">
+            ${prompts.map(function(prompt) {
+              const href = buildChatAskHref(prompt.question);
+              return `
+                <a href="${escapeHtml(href)}" class="report-question-link" aria-label="${escapeHtml(prompt.title)}">
+                  <span class="report-question-icon">${escapeHtml(prompt.icon)}</span>
+                  <span class="report-question-copy">
+                    <strong>${escapeHtml(prompt.title)}</strong>
+                    <span>${escapeHtml(prompt.subtitle)}</span>
+                  </span>
+                </a>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     function renderReportRecommendationLinks(report) {
+      const questionBlock = renderReportQuestionPrompts(report);
       const recommendationGroup = report && report.recommendations ? report.recommendations : null;
       const contentList = recommendationGroup && Array.isArray(recommendationGroup.contents)
         ? recommendationGroup.contents.filter(function(item) {
@@ -510,21 +729,22 @@
         `;
       });
 
-      cards.push(`
+      if (cards.length > 0) {
+        return questionBlock + cards.join('');
+      }
+
+      const fallbackConsultLink = questionBlock ? '' : `
         <a href="/chat.html" class="recommend-link">
           <span class="recommend-icon">问</span>
           <span class="recommend-copy">
             <strong>继续咨询</strong>
-            <span>带着已上传报告继续提问，聊天会结合你的画像和最近报告回答。</span>
+            <span>带着已上传报告继续问问题，系统会保留上下文。</span>
           </span>
         </a>
-      `);
-
-      if (cards.length > 1) {
-        return cards.join('');
-      }
+      `;
 
       return `
+        ${questionBlock}
         <a href="/pages/recipe/list.html" class="recommend-link">
           <span class="recommend-icon">食</span>
           <span class="recommend-copy">
@@ -539,18 +759,12 @@
             <span>补充低强度与恢复型课程，帮助建立长期习惯。</span>
           </span>
         </a>
-        <a href="/chat.html" class="recommend-link">
-          <span class="recommend-icon">问</span>
-          <span class="recommend-copy">
-            <strong>继续咨询</strong>
-            <span>带着已上传报告继续问问题，系统会保留上下文。</span>
-          </span>
-        </a>
+        ${fallbackConsultLink}
       `;
     }
 
     async function handleUpload(input) {
-      if (!isPhoneLoggedIn()) {
+      if (!isLoggedIn()) {
         redirectToPhoneLogin();
         return;
       }
@@ -872,7 +1086,7 @@
         try {
           await window.AcpAuth.ensurePhoneLogin();
         } catch (error) {
-          console.warn('需要先手机号登录后再上传报告', error);
+          console.warn('需要先登录后再上传报告', error);
           return;
         }
       }

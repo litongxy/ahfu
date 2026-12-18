@@ -212,6 +212,43 @@
     return 'other';
   }
 
+  function isMiniProgramEnvironment() {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+
+    if (window.__wxjs_environment === 'miniprogram') {
+      return true;
+    }
+
+    var userAgent = window.navigator && typeof window.navigator.userAgent === 'string'
+      ? window.navigator.userAgent.toLowerCase()
+      : '';
+    return userAgent.indexOf('miniprogram') !== -1;
+  }
+
+  function getCurrentLoginType() {
+    var token = getToken();
+    if (!token || !isTokenValid(token)) {
+      return null;
+    }
+
+    var loginType = getLoginType();
+    if (loginType === 'phone') {
+      return 'phone';
+    }
+
+    if (loginType === 'wechat' && isMiniProgramEnvironment()) {
+      return 'wechat';
+    }
+
+    return null;
+  }
+
+  function isLoggedInInCurrentEnvironment() {
+    return !!getCurrentLoginType();
+  }
+
   function getPhone() {
     var userId = getUserId();
     if (!userId || userId.indexOf('phone_') !== 0) {
@@ -366,11 +403,17 @@
   function ensurePhoneLogin(options) {
     var opts = options || {};
     var token = getToken();
-    if (token && isTokenValid(token)) {
-      var payload = parseTokenPayload(token);
-      if (payload && payload.userId && payload.userId.indexOf('phone_') === 0) {
-        return Promise.resolve(payload);
-      }
+    if (token && !isTokenValid(token)) {
+      clearToken();
+      token = null;
+    }
+
+    if (!opts.force && getCurrentLoginType()) {
+      return Promise.resolve(parseTokenPayload(token));
+    }
+
+    if (isMiniProgramEnvironment()) {
+      return Promise.reject(new Error('小程序自动登录未完成，请从小程序首页重新进入'));
     }
 
     if (opts.redirect === false) {
@@ -407,10 +450,11 @@
     }
 
     if (shouldAutoLogin) {
-      return ensureLogin({ devFallback: true })
-        .catch(function () {
-          return null;
-        })
+      var loginPromise = isMiniProgramEnvironment()
+        ? ensureLogin({ devFallback: false })
+        : ensurePhoneLogin();
+
+      return loginPromise
         .then(function () {
           return doFetch();
         });
@@ -427,8 +471,11 @@
     fetchWithAuth: fetchWithAuth,
     loginWithPhonePassword: loginWithPhonePassword,
     registerWithPhonePassword: registerWithPhonePassword,
+    isMiniProgramEnvironment: isMiniProgramEnvironment,
+    isLoggedInInCurrentEnvironment: isLoggedInInCurrentEnvironment,
     getUserId: getUserId,
     getLoginType: getLoginType,
+    getCurrentLoginType: getCurrentLoginType,
     getPhone: getPhone,
     getToken: getToken,
     clearToken: clearToken,

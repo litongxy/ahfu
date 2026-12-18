@@ -1683,7 +1683,11 @@
       if (auth && typeof auth.fetchWithAuth === 'function') {
         return auth.fetchWithAuth(url, options);
       }
-      return fetch(url, options);
+      const normalizedOptions = Object.assign({}, options || {});
+      if (Object.prototype.hasOwnProperty.call(normalizedOptions, 'autoLogin')) {
+        delete normalizedOptions.autoLogin;
+      }
+      return fetch(url, normalizedOptions);
     }
 
     function safeStorageGetFrom(type, key) {
@@ -3881,11 +3885,14 @@
       warmExercisePlayerPage();
 
       const auth = getAuthClient();
-      if (auth && typeof auth.ensureLogin === 'function') {
+      const isMiniProgram = auth && typeof auth.isMiniProgramEnvironment === 'function'
+        ? auth.isMiniProgramEnvironment()
+        : false;
+      if (isMiniProgram && auth && typeof auth.ensureLogin === 'function') {
         try {
-          await auth.ensureLogin({ devFallback: true });
+          await auth.ensureLogin({ devFallback: false });
         } catch (error) {
-          console.warn('登录初始化失败，将继续以匿名模式请求接口', error);
+          console.warn('小程序登录初始化失败，将继续展示公开内容', error);
         }
       }
 

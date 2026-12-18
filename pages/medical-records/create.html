@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>新增病历 - 同仁堂</title>
+  <link rel="stylesheet" href="/styles/common.css">
+  <style>
+    .create-grid {
+      display: grid;
+      gap: 12px;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .mode-button {
+      min-height: 44px;
+      border: 1px solid var(--border-soft);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .mode-button.active {
+      border-color: rgba(95, 159, 69, 0.42);
+      background: rgba(95, 159, 69, 0.12);
+      color: var(--brand-700);
+    }
+
+    .form-panel {
+      display: grid;
+      gap: 10px;
+    }
+
+    .form-panel[hidden] {
+      display: none;
+    }
+
+    .field-label {
+      display: grid;
+      gap: 6px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .field-label input,
+    .field-label textarea,
+    .field-label select {
+      width: 100%;
+      min-height: 42px;
+      box-sizing: border-box;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 11px;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font: inherit;
+    }
+
+    .field-label textarea {
+      min-height: 110px;
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .consent-note,
+    .draft-warning {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--warning-50);
+      border: 1px solid rgba(181, 119, 18, 0.16);
+      color: var(--text-secondary);
+      font-size: 13px;
+      line-height: 1.7;
+    }
+
+    .draft-summary {
+      display: grid;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+
+    .draft-summary strong {
+      color: var(--text-primary);
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .check-row input {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--brand-600);
+    }
+  </style>
+</head>
+<body class="is-transparent">
+  <div class="page-shell">
+    <div class="page-body page-stack">
+      <header class="page-hero">
+        <div class="topbar">
+          <a href="/pages/medical-records/index.html" class="back-link" id="backLink" aria-label="返回上一页">
+            <span aria-hidden="true">‹</span>
+            <span>返回</span>
+          </a>
+          <a href="/chat.html" class="hero-action">前往咨询</a>
+        </div>
+        <div class="hero-copy">
+          <div class="eyebrow">Create Record</div>
+          <h1 class="hero-title">新增病历</h1>
+          <p class="hero-subtitle">上传报告、图片、粘贴文字或手动填写，先生成草稿，确认后再保存为正式病历。</p>
+        </div>
+      </header>
+
+      <section class="section-card create-grid">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Source</div>
+            <div class="section-title">选择来源</div>
+          </div>
+        </div>
+
+        <div class="mode-row">
+          <button class="mode-button active" type="button" data-mode="manual">手动填写</button>
+          <button class="mode-button" type="button" data-mode="text">粘贴文字</button>
+          <button class="mode-button" type="button" data-mode="report">上传检查报告</button>
+          <button class="mode-button" type="button" data-mode="image">上传图片</button>
+        </div>
+
+        <div class="consent-note">
+          创建草稿前，系统会记录本次病历整理授权，用于新增病历、OCR 或 AI 整理。未记录服务端授权前不会创建草稿。
+        </div>
+
+        <div id="manualPanel" class="form-panel">
+          <label class="field-label">标题
+            <input id="titleInput" type="text" placeholder="例如：饭后胃痛">
+          </label>
+          <label class="field-label">类型
+            <select id="typeSelect">
+              <option value="symptom">症状</option>
+              <option value="visit">就诊</option>
+              <option value="medication">用药</option>
+              <option value="report">检查报告</option>
+              <option value="ai_summary">AI 总结</option>
+            </select>
+          </label>
+          <label class="field-label">发生时间
+            <input id="occurredAtInput" type="datetime-local">
+          </label>
+          <label class="field-label">主要问题
+            <input id="mainIssueInput" type="text" placeholder="例如：最近三天饭后胃痛">
+          </label>
+          <label class="field-label">相关症状
+            <input id="symptomsInput" type="text" placeholder="用逗号分隔，例如：胃痛，反酸">
+          </label>
+          <label class="field-label">诊断或医生说法
+            <input id="diagnosisInput" type="text" placeholder="如有医生诊断可填写">
+          </label>
+          <label class="field-label">详细描述
+            <textarea id="descriptionInput" placeholder="补充症状、用药、就诊和检查信息"></textarea>
+          </label>
+          <button class="btn" type="button" id="manualSubmit">生成草稿</button>
+        </div>
+
+        <div id="textPanel" class="form-panel" hidden>
+          <label class="field-label">粘贴病历或症状文字
+            <textarea id="textInput" placeholder="例如：最近三天饭后胃痛，医生说可能是胃炎，开了药。"></textarea>
+          </label>
+          <button class="btn" type="button" id="textSubmit">AI 整理草稿</button>
+        </div>
+
+        <div id="reportPanel" class="form-panel" hidden>
+          <label class="field-label">已有报告 ID
+            <input id="reportIdInput" type="text" placeholder="可粘贴已有 reportId">
+          </label>
+          <label class="field-label">或上传检查报告
+            <input id="reportFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png">
+          </label>
+          <button class="btn" type="button" id="reportSubmit">关联报告并生成草稿</button>
+        </div>
+
+        <div id="imagePanel" class="form-panel" hidden>
+          <label class="field-label">上传就诊单或图片
+            <input id="imageFileInput" type="file" accept="image/*">
+          </label>
+          <p class="section-subtitle">当前图片 OCR 不可用时，会先生成一个可手动补充的图片草稿。</p>
+          <button class="btn" type="button" id="imageSubmit">生成图片草稿</button>
+        </div>
+
+        <div id="statusMessage" class="empty-card" hidden></div>
+      </section>
+
+      <section id="draftPanel" class="section-card" hidden>
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker">Draft</div>
+            <div class="section-title">草稿结果</div>
+          </div>
+        </div>
+        <div id="draftWarning" class="draft-warning">AI 整理结果仅供辅助，请确认后保存。</div>
+        <div id="draftSummary" class="draft-summary"></div>
+        <div class="form-panel">
+          <label class="field-label">标题
+            <input id="draftTitleInput" type="text">
+          </label>
+          <label class="field-label">类型
+            <select id="draftTypeSelect">
+              <option value="symptom">症状</option>
+              <option value="visit">就诊</option>
+              <option value="medication">用药</option>
+              <option value="report">检查报告</option>
+              <option value="ai_summary">AI 总结</option>
+            </select>
+          </label>
+          <label class="field-label">发生时间
+            <input id="draftOccurredAtInput" type="datetime-local">
+          </label>
+          <label class="field-label">主要问题
+            <input id="draftMainIssueInput" type="text">
+          </label>
+          <label class="field-label">相关症状
+            <input id="draftSymptomsInput" type="text" placeholder="用逗号分隔">
+          </label>
+          <label class="field-label">严重程度
+            <input id="draftSeverityInput" type="text" placeholder="如：轻度、中度、重度">
+          </label>
+          <label class="field-label">持续时间
+            <input id="draftDurationInput" type="text" placeholder="如：三天、两周">
+          </label>
+          <label class="field-label">诊断或医生说法
+            <input id="draftDiagnosisInput" type="text">
+          </label>
+          <label class="field-label">就诊机构
+            <input id="draftVisitOrganizationInput" type="text">
+          </label>
+          <label class="field-label">科室
+            <input id="draftDepartmentInput" type="text">
+          </label>
+          <label class="field-label">医生建议
+            <textarea id="draftDoctorAdviceInput"></textarea>
+          </label>
+          <label class="field-label">详细描述
+            <textarea id="draftDescriptionInput"></textarea>
+          </label>
+          <label class="field-label">AI 摘要
+            <textarea id="draftAiSummaryInput"></textarea>
+          </label>
+          <label class="field-label">AI 标签
+            <input id="draftAiTagsInput" type="text" placeholder="用逗号分隔">
+          </label>
+          <label class="field-label">后续咨询参考要点
+            <textarea id="draftReferenceNotesInput"></textarea>
+          </label>
+          <label class="check-row">
+            <input id="allowReferenceInput" type="checkbox" checked>
+            <span>允许阿福后续咨询参考这条病历</span>
+          </label>
+          <button class="btn" type="button" id="confirmSubmit">确认保存为正式病历</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <a href="/chat.html" class="nav-item">
+      <span class="nav-icon">咨</span>
+      <span>咨询</span>
+    </a>
+    <a href="/pages/recipe/list.html" class="nav-item">
+      <span class="nav-icon">食</span>
+      <span>食谱</span>
+    </a>
+    <a href="/pages/exercise/list.html" class="nav-item">
+      <span class="nav-icon">练</span>
+      <span>课程</span>
+    </a>
+    <a href="/pages/profile/index.html" class="nav-item active">
+      <span class="nav-icon">我</span>
+      <span>我的</span>
+    </a>
+  </nav>
+
+  <script src="/scripts/auth-client.js"></script>
+  <script>
+    const API_BASE = '/acp';
+    let currentDraft = null;
+
+    const PANEL_BY_MODE = {
+      manual: 'manualPanel',
+      text: 'textPanel',
+      report: 'reportPanel',
+      image: 'imagePanel',
+    };
+
+    function getAuth() {
+      return window.AcpAuth || null;
+    }
+
+    function isMiniProgram() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isMiniProgramEnvironment === 'function' && auth.isMiniProgramEnvironment());
+    }
+
+    function isLoggedIn() {
+      const auth = getAuth();
+      return !!(auth && typeof auth.isLoggedInInCurrentEnvironment === 'function' && auth.isLoggedInInCurrentEnvironment());
+    }
+
+    function getLoginUrl() {
+      const current = window.location.pathname + window.location.search + window.location.hash;
+      return '/pages/login/index.html?redirect=' + encodeURIComponent(current);
+    }
+
+    function getNode(id) {
+      return document.getElementById(id);
+    }
+
+    function getValue(id) {
+      const node = getNode(id);
+      return node && typeof node.value === 'string' ? node.value.trim() : '';
+    }
+
+    function setValue(id, value) {
+      const node = getNode(id);
+      if (node) {
+        node.value = value == null ? '' : String(value);
+      }
+    }
+
+    function setChecked(id, checked) {
+      const node = getNode(id);
+      if (node) {
+        node.checked = !!checked;
+      }
+    }
+
+    function toDateTimeLocalValue(value) {
+      const raw = String(value || '').trim();
+      if (!raw) {
+        return '';
+      }
+      if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(raw)) {
+        return raw.slice(0, 16);
+      }
+      return '';
+    }
+
+    function splitList(value) {
+      return String(value || '')
+        .split(/[，,、\n]/)
+        .map(function(item) { return item.trim(); })
+        .filter(Boolean);
+    }
+
+    function escapeHtml(text) {
+      return String(text || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setStatus(message) {
+      const node = getNode('statusMessage');
+      if (!node) {
+        return;
+      }
+      node.hidden = !message;
+      node.textContent = message || '';
+    }
+
+    function handleAuthRejected() {
+      const auth = getAuth();
+      if (auth && typeof auth.clearToken === 'function') {
+        auth.clearToken();
+      }
+
+      if (isMiniProgram()) {
+        setStatus('小程序自动登录还没有完成，请从小程序首页重新进入或下拉刷新后再新增病历。');
+        return;
+      }
+
+      window.location.href = getLoginUrl();
+    }
+
+    async function postJson(url, body) {
+      const auth = getAuth();
+      if (!auth || typeof auth.fetchWithAuth !== 'function') {
+        throw new Error('登录组件未加载，请刷新后重试。');
+      }
+
+      const res = await auth.fetchWithAuth(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body || {}),
+      });
+      const payload = await res.json();
+      if (res.status === 401 || (payload && payload.code === 401)) {
+        handleAuthRejected();
+        throw new Error('请先登录');
+      }
+      if (!res.ok || !payload || payload.code !== 0) {
+        throw new Error((payload && payload.message) || '请求失败');
+      }
+      return payload.data || {};
+    }
+
+    async function recordConsent(scope) {
+      const data = await postJson(`${API_BASE}/medical-records/consents`, {
+        purpose: 'medical_record_draft',
+        scope: scope || ['create', 'ai整理'],
+        noticeVersion: '2026-07-02',
+      });
+      return data.consent;
+    }
+
+    async function createDraft(payload, scope) {
+      setStatus('正在生成草稿...');
+      const consent = await recordConsent(scope);
+      const data = await postJson(`${API_BASE}/medical-records/drafts`, Object.assign({}, payload, {
+        consentId: consent.id,
+      }));
+      renderDraft(data.draft);
+      setStatus('');
+      return data.draft;
+    }
+
+    function readManualFields() {
+      const symptoms = splitList(getValue('symptomsInput'));
+      const fields = {
+        title: getValue('titleInput'),
+        type: getValue('typeSelect') || 'symptom',
+        occurredAt: getValue('occurredAtInput'),
+        mainIssue: getValue('mainIssueInput'),
+        description: getValue('descriptionInput'),
+        diagnosis: getValue('diagnosisInput'),
+      };
+      if (symptoms.length) {
+        fields.symptoms = symptoms;
+      }
+      return fields;
+    }
+
+    async function createManualDraft() {
+      return createDraft({
+        sourceType: 'manual',
+        manualFields: readManualFields(),
+      }, ['create', 'manual']);
+    }
+
+    async function createTextDraft() {
+      const text = getValue('textInput');
+      return createDraft({
+        sourceType: 'text',
+        text: text,
+      }, ['create', 'ai整理']);
+    }
+
+    async function uploadReportIfNeeded() {
+      const existingReportId = getValue('reportIdInput');
+      if (existingReportId) {
+        return existingReportId;
+      }
+
+      const fileInput = getNode('reportFileInput');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) {
+        throw new Error('请填写 reportId 或选择检查报告文件。');
+      }
+
+      await recordConsent(['create', 'report', 'ai整理']);
+      const auth = getAuth();
+      const form = new FormData();
+      form.append('file', file);
+      const res = await auth.fetchWithAuth(`${API_BASE}/report/upload`, {
+        method: 'POST',
+        body: form,
+      });
+      const payload = await res.json();
+      if (!res.ok || !payload || payload.code !== 0 || !payload.data || !payload.data.reportId) {
+        throw new Error((payload && payload.message) || '报告上传失败');
+      }
+      return payload.data.reportId;
+    }
+
+    async function createReportDraft() {
+      setStatus('正在关联报告...');
+      const reportId = await uploadReportIfNeeded();
+      return createDraft({
+        sourceType: 'report',
+        reportId: reportId,
+      }, ['create', 'report', 'ai整理']);
+    }
+
+    async function createImageDraft() {
+      const fileInput = getNode('imageFileInput');
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      return createDraft({
+        sourceType: 'upload',
+        text: file ? `用户上传图片：${file.name}` : '用户选择图片病历草稿，需手动补充内容。',
+        manualFields: {
+          title: '图片病历草稿',
+          type: 'symptom',
+          mainIssue: '图片内容待手动补充',
+        },
+      }, ['create', 'ocr', 'ai整理']);
+    }
+
+    function renderDraftForm(draft) {
+      currentDraft = draft || null;
+      setValue('draftTitleInput', draft && draft.title);
+      setValue('draftTypeSelect', draft && draft.type ? draft.type : 'symptom');
+      setValue('draftOccurredAtInput', toDateTimeLocalValue(draft && draft.occurredAt));
+      setValue('draftMainIssueInput', draft && draft.mainIssue);
+      setValue('draftSymptomsInput', Array.isArray(draft && draft.symptoms) ? draft.symptoms.join('，') : '');
+      setValue('draftSeverityInput', draft && draft.severity);
+      setValue('draftDurationInput', draft && draft.duration);
+      setValue('draftDiagnosisInput', draft && draft.diagnosis);
+      setValue('draftVisitOrganizationInput', draft && draft.visitOrganization);
+      setValue('draftDepartmentInput', draft && draft.department);
+      setValue('draftDoctorAdviceInput', draft && draft.doctorAdvice);
+      setValue('draftDescriptionInput', draft && draft.description);
+      setValue('draftAiSummaryInput', draft && draft.aiSummary);
+      setValue('draftAiTagsInput', Array.isArray(draft && draft.aiTags) ? draft.aiTags.join('，') : '');
+      setValue('draftReferenceNotesInput', draft && draft.consultationReferenceNotes);
+      setChecked('allowReferenceInput', true);
+    }
+
+    function readConfirmPayload() {
+      const symptoms = splitList(getValue('draftSymptomsInput'));
+      const aiTags = splitList(getValue('draftAiTagsInput'));
+      const payload = {
+        title: getValue('draftTitleInput'),
+        type: getValue('draftTypeSelect') || 'symptom',
+        occurredAt: getValue('draftOccurredAtInput') || (currentDraft && currentDraft.occurredAt) || '',
+        allowConsultationReference: !!(getNode('allowReferenceInput') && getNode('allowReferenceInput').checked),
+        mainIssue: getValue('draftMainIssueInput'),
+        description: getValue('draftDescriptionInput'),
+        symptoms: symptoms,
+        severity: getValue('draftSeverityInput'),
+        duration: getValue('draftDurationInput'),
+        diagnosis: getValue('draftDiagnosisInput'),
+        visitOrganization: getValue('draftVisitOrganizationInput'),
+        department: getValue('draftDepartmentInput'),
+        doctorAdvice: getValue('draftDoctorAdviceInput'),
+        linkedReportIds: Array.isArray(currentDraft && currentDraft.linkedReportIds) ? currentDraft.linkedReportIds : [],
+        aiSummary: getValue('draftAiSummaryInput'),
+        aiTags: aiTags,
+        consultationReferenceNotes: getValue('draftReferenceNotesInput'),
+      };
+      if (currentDraft && Array.isArray(currentDraft.medications)) {
+        payload.medications = currentDraft.medications;
+      }
+      return payload;
+    }
+
+    async function confirmDraft() {
+      if (!currentDraft || !currentDraft.id) {
+        throw new Error('请先生成草稿。');
+      }
+
+      setStatus('正在保存正式病历...');
+      const data = await postJson(`${API_BASE}/medical-records/drafts/${encodeURIComponent(currentDraft.id)}/confirm`, readConfirmPayload());
+      setStatus('病历已保存，正在返回列表...');
+      window.location.href = '/pages/medical-records/index.html';
+      return data.record;
+    }
+
+    function renderDraft(draft) {
+      const panel = getNode('draftPanel');
+      const warning = getNode('draftWarning');
+      const summary = getNode('draftSummary');
+      if (panel) {
+        panel.hidden = false;
+      }
+      if (warning) {
+        warning.textContent = 'AI 整理结果仅供辅助，请确认后保存。';
+      }
+      if (summary) {
+        const symptoms = Array.isArray(draft && draft.symptoms) ? draft.symptoms.join('、') : '待补充';
+        summary.innerHTML = `
+          <div><strong>标题：</strong>${escapeHtml(draft && draft.title ? draft.title : '未命名草稿')}</div>
+          <div><strong>类型：</strong>${escapeHtml(draft && draft.type ? draft.type : 'symptom')}</div>
+          <div><strong>主要问题：</strong>${escapeHtml(draft && draft.mainIssue ? draft.mainIssue : '待补充')}</div>
+          <div><strong>相关症状：</strong>${escapeHtml(symptoms)}</div>
+          <div><strong>AI 摘要：</strong>${escapeHtml(draft && draft.aiSummary ? draft.aiSummary : '待补充')}</div>
+        `;
+      }
+      renderDraftForm(draft);
+    }
+
+    function setMode(mode) {
+      Object.keys(PANEL_BY_MODE).forEach(function(key) {
+        const panel = getNode(PANEL_BY_MODE[key]);
+        if (panel) {
+          panel.hidden = key !== mode;
+        }
+      });
+      const buttons = document.querySelectorAll('[data-mode]');
+      buttons.forEach(function(button) {
+        button.classList.toggle('active', button.dataset.mode === mode);
+      });
+    }
+
+    function bindClick(id, handler) {
+      const node = getNode(id);
+      if (!node) {
+        return;
+      }
+      node.addEventListener('click', function() {
+        handler().catch(function(error) {
+          console.error('创建病历草稿失败', error);
+          setStatus(error && error.message ? error.message : '草稿创建失败，请稍后重试。');
+        });
+      });
+    }
+
+    function setupBackLink() {
+      const backLink = getNode('backLink');
+      if (!backLink) {
+        return;
+      }
+      backLink.addEventListener('click', function(event) {
+        if (window.history.length > 1) {
+          event.preventDefault();
+          window.history.back();
+        }
+      });
+    }
+
+    function setupInteractions() {
+      setupBackLink();
+      [
+        'titleInput',
+        'typeSelect',
+        'occurredAtInput',
+        'mainIssueInput',
+        'symptomsInput',
+        'diagnosisInput',
+        'descriptionInput',
+        'textInput',
+        'reportIdInput',
+        'reportFileInput',
+        'imageFileInput',
+      ].forEach(getNode);
+      document.querySelectorAll('[data-mode]').forEach(function(button) {
+        button.addEventListener('click', function() {
+          setMode(button.dataset.mode || 'manual');
+        });
+      });
+      bindClick('manualSubmit', createManualDraft);
+      bindClick('textSubmit', createTextDraft);
+      bindClick('reportSubmit', createReportDraft);
+      bindClick('imageSubmit', createImageDraft);
+      bindClick('confirmSubmit', confirmDraft);
+      setMode('manual');
+    }
+
+    window.__MedicalRecordCreatePage = {
+      createManualDraft: createManualDraft,
+      createTextDraft: createTextDraft,
+      createReportDraft: createReportDraft,
+      createImageDraft: createImageDraft,
+      recordConsent: recordConsent,
+      renderDraft: renderDraft,
+      confirmDraft: confirmDraft,
+      readConfirmPayload: readConfirmPayload,
+    };
+
+    if (!isLoggedIn()) {
+      if (isMiniProgram()) {
+        setStatus('小程序自动登录还没有完成，请从小程序首页重新进入或下拉刷新后再新增病历。');
+      } else {
+        window.location.href = getLoginUrl();
+      }
+    } else {
+      setupInteractions();
+    }
+  </script>
+</body>
+</html>

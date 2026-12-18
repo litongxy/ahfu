@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { RecommendationService } from '../services/recommendation.service';
-import { requireAuthIfEnabled } from '../middleware/auth.middleware';
+import { requireAuth, requireAuthIfEnabled } from '../middleware/auth.middleware';
 
 const router = Router();
 const recommendationService = new RecommendationService();
@@ -34,7 +34,7 @@ router.get('/recipes', async (_req: Request, res: Response) => {
   }
 });
 
-router.put('/recipes', async (req: Request, res: Response) => {
+router.put('/recipes', requireAuth, async (req: Request, res: Response) => {
   try {
     const list = await recommendationService.saveStoredRecipes(resolveListFromBody(req.body));
     res.json({
@@ -65,7 +65,7 @@ router.get('/exercise-videos', async (_req: Request, res: Response) => {
   }
 });
 
-router.put('/exercise-videos', async (req: Request, res: Response) => {
+router.put('/exercise-videos', requireAuth, async (req: Request, res: Response) => {
   try {
     const list = await recommendationService.saveStoredExerciseVideos(resolveListFromBody(req.body));
     res.json({

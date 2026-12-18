@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { pageRouteService } from '../services/page-route.service';
+import { requireAuth } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -29,7 +30,7 @@ router.get('/:id', (req: Request, res: Response) => {
   });
 });
 
-router.put('/:id', (req: Request, res: Response) => {
+router.put('/:id', requireAuth, (req: Request, res: Response) => {
   const { id } = req.params;
   const updates = req.body;
   
@@ -49,7 +50,7 @@ router.put('/:id', (req: Request, res: Response) => {
   });
 });
 
-router.post('/', (req: Request, res: Response) => {
+router.post('/', requireAuth, (req: Request, res: Response) => {
   const route = req.body;
   
   if (!route.id || !route.name || !route.url) {
@@ -68,7 +69,7 @@ router.post('/', (req: Request, res: Response) => {
   });
 });
 
-router.delete('/:id', (req: Request, res: Response) => {
+router.delete('/:id', requireAuth, (req: Request, res: Response) => {
   const { id } = req.params;
   const success = pageRouteService.deleteRoute(id);
   

@@ -328,11 +328,14 @@
       return fetch(url, options);
     }
 
-    function isPhoneLoggedIn() {
+    function isLoggedIn() {
+      if (window.AcpAuth && typeof window.AcpAuth.isLoggedInInCurrentEnvironment === 'function') {
+        return window.AcpAuth.isLoggedInInCurrentEnvironment();
+      }
       if (!window.AcpAuth || typeof window.AcpAuth.getLoginType !== 'function') {
         return false;
       }
-      return window.AcpAuth.getLoginType() === 'phone';
+      return !!window.AcpAuth.getLoginType();
     }
 
     function isUsableParsedReportCandidate(report) {
@@ -1356,7 +1359,7 @@ micro-wrist|26|BV1ZwMizKE2i|三个动作预防腱鞘炎|卢骁急诊日记|https
     }
 
     async function hydrateLatestExerciseRecommendations() {
-      if (!isPhoneLoggedIn() || videoRecommendationContext.active) {
+      if (!isLoggedIn() || videoRecommendationContext.active) {
         latestReportExerciseContext = createLatestExerciseContext();
         syncExerciseHeroWithLatestReport();
         return;

@@ -422,14 +422,22 @@
       return fetch(url, options);
     }
 
-    function isPhoneLoggedIn() {
+    function isLoggedIn() {
+      if (window.AcpAuth && typeof window.AcpAuth.isLoggedInInCurrentEnvironment === 'function') {
+        return window.AcpAuth.isLoggedInInCurrentEnvironment();
+      }
       if (!window.AcpAuth || typeof window.AcpAuth.getLoginType !== 'function') {
         return false;
       }
-      return window.AcpAuth.getLoginType() === 'phone';
+      return !!window.AcpAuth.getLoginType();
     }
 
     function redirectToPhoneLogin() {
+      if (window.AcpAuth && typeof window.AcpAuth.isMiniProgramEnvironment === 'function' && window.AcpAuth.isMiniProgramEnvironment()) {
+        showToast('小程序自动登录未完成，请从小程序首页重新进入');
+        return;
+      }
+
       const current = window.location.pathname + window.location.search + window.location.hash;
       window.location.href = '/pages/login/index.html?redirect=' + encodeURIComponent(current);
     }
@@ -502,7 +510,7 @@
     }
 
     async function loadLatestReportBanner() {
-      if (!isPhoneLoggedIn()) {
+      if (!isLoggedIn()) {
         renderLatestReportBanner(null);
         return;
       }
@@ -626,7 +634,7 @@
     }
 
     async function loadProfile() {
-      if (!isPhoneLoggedIn()) {
+      if (!isLoggedIn()) {
         redirectToPhoneLogin();
         return;
       }
@@ -668,7 +676,7 @@
     }
 
     async function saveProfile() {
-      if (!isPhoneLoggedIn()) {
+      if (!isLoggedIn()) {
         redirectToPhoneLogin();
         return;
       }
@@ -744,7 +752,7 @@
         try {
           await window.AcpAuth.ensurePhoneLogin();
         } catch (error) {
-          console.warn('需要先手机号登录后才能查看档案', error);
+          console.warn('需要先登录后才能查看档案', error);
           return;
         }
       }
